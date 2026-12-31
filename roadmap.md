@@ -99,3 +99,7 @@
 - [ ] P6 Campus Map: Boost back inside the map, 2 pills under it, richer worldwide map style
 - [ ] P7 Settings: Saved posts, Blocked, Muted, Restricted, Reported history views
 - [ ] P8 Speed: fewer re-renders, tab prefetch, lazy heavy views, no heavy blur/shadow animation
+
+## Logo sharpness
+- [x] Splash glow moved behind the logo; `favicon.ico` now the VYZUN mark (was the template icon)
+- [ ] Waiting on the original high-resolution logo file (only a 64px copy exists): then replace the logo asset, add Apple touch icon and home-screen icons

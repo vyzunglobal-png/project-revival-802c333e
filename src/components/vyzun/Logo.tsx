@@ -28,6 +28,8 @@ export function Logo({
 
   return (
     <div className={cn("relative anim-snap", className)}>
+      {/* Glow sits behind the mark so it never hazes the logo itself. */}
+      <div className="anim-pulse-neon pointer-events-none absolute -inset-3 rounded-[32%] bg-gradient-vyzun opacity-0 blur-2xl" />
       <img
         src={logoUrl}
         alt=""
@@ -43,7 +45,6 @@ export function Logo({
         style={{ clipPath: "polygon(52% 0, 100% 0, 100% 100%, 52% 100%)" }}
         draggable={false}
       />
-      <div className="anim-pulse-neon pointer-events-none absolute -inset-3 rounded-[32%] bg-gradient-vyzun opacity-0 blur-2xl" />
     </div>
   );
 }
