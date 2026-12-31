@@ -1,3 +1,11 @@
+# Join screen and account creation (31 Dec 2026)
+- [x] Join screen back to its layout: Google card, Email card, Create account, Forgot password, Guest pill, footer; checked in Dark and Light.
+- [x] Create account with a unique @username: live availability, suggestions when taken, confirmed after sign-up; checked with a test account.
+- [x] Google and email open the secure step directly (no method chooser).
+- [ ] Password box, show/hide and strength inside the app, and signing in by username: not possible with this project's sign-in; passwords are entered on the secure step.
+- [ ] Google and sign-in pages under VYZUN's own name: waiting on the owner connecting vyzun.app and entering VYZUN's own Google credentials.
+- [ ] A full real sign-up, password sign-in on a second device and Google sign-in: not exercised (the test browser cannot pass the secure step).
+
 # Map lock and final verification (31 Dec 2026)
 - [x] Campus Map shows only OpenStreetMap Standard tiles with its credit; the vector style and its packages are removed; a test guards it.
 - [x] Map checked signed in, in Dark and Light: tiles, credit, filters, Boost, Recenter, Pin Yours, and a village search that flies to the place.

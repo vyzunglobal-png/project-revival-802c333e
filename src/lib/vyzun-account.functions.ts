@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { creatorUsdSummarySchema, usdPayouts } from "./creator-money";
+import { normalizeUsername, usernameCandidates, usernameProblem } from "./username";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
@@ -17,6 +18,25 @@ const usernameSchema = z
   .min(3)
   .max(24)
   .regex(/^[a-z0-9_.]+$/, "Use letters, numbers, dot or underscore");
+
+/**
+ * Whether a username is free, with a few free alternatives when it is not.
+ * Open to signed-out visitors choosing a handle; it reveals only that a handle exists.
+ */
+export const checkUsername = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ username: z.string().max(64) }).parse(input))
+  .handler(async ({ data }) => {
+    const handle = normalizeUsername(data.username);
+    const problem = usernameProblem(handle);
+    if (problem) return { username: handle, available: false, problem, suggestions: [] as string[] };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const candidates = usernameCandidates(handle, Date.now());
+    const { data: rows, error } = await supabaseAdmin.from("profiles").select("username").in("username", [handle, ...candidates]);
+    if (error) throw new Error("Usernames can't be checked right now.");
+    const taken = new Set((rows ?? []).map(row => row.username));
+    const available = !taken.has(handle);
+    return { username: handle, available, problem: null, suggestions: available ? [] : candidates.filter(name => !taken.has(name)).slice(0, 3) };
+  });
 
 /**
  * Makes sure the signed-in person has a profile, preferences and the basic role.
