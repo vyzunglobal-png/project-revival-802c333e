@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { PIN_HINT, priceLabel } from "@/lib/pricing";
 
 export type CampusPin = {
   id: string; user_id: string; emoji: string; note: string; lat: number; lng: number; expires_at: string;
@@ -25,8 +26,15 @@ export const campusPinsKey = ["campus-pins"] as const;
 export const WORLD_VIEW = { lat: 20, lng: 0, zoom: 2 } as const;
 /** The map opens on the UCLA campus, the demo campus; searching moves it anywhere in the world. */
 export const HOME_VIEW = { lat: 34.0700, lng: -118.4442, zoom: 16 } as const;
-/** Paid hint unlock tiers, in US cents. */
-export const HINT_TIERS = [10, 25, 50, 99] as const;
+/** A pin's hint is free for everyone (teaser) or locked behind a paid unlock. Stored as cents: null, 0 or 99. */
+export type HintMode = "none" | "teaser" | "locked";
+export const hintMode = (cents: number | null | undefined): HintMode => (cents == null ? "none" : cents < PIN_HINT.cents ? "teaser" : "locked");
+export const hintCents = (mode: HintMode): number | null => (mode === "none" ? null : mode === "teaser" ? 0 : PIN_HINT.cents);
+export const HINT_OPTIONS: ReadonlyArray<{ mode: HintMode; label: string; tag: "Free" | "Paid"; note: string }> = [
+  { mode: "none", label: "No hint", tag: "Free", note: "Your pin shows only its emoji and note." },
+  { mode: "teaser", label: "Free Teaser Hint", tag: "Free", note: "Visible to everyone who taps your pin." },
+  { mode: "locked", label: `Locked Mystery Hint (${priceLabel(PIN_HINT.cents)} to unlock)`, tag: "Paid", note: "Hidden from everyone else until they unlock it. App feature only, no user payouts." },
+];
 export const NEAR_ME_KM = 25;
 export const SEARCH_DEBOUNCE_MS = 300;
 /** A cached place search is served as-is for 10 minutes, then served while a fresh copy loads, and dropped after a day. */
@@ -37,11 +45,6 @@ const PIN_FIELDS = "id,user_id,emoji,note,lat,lng,expires_at,hint_price_cents,gl
 
 export function formatHintPrice(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
-}
-/** Nothing under $0.99 is charged to a card: smaller hint tiers are free teasers unlocked by a short video. */
-export const isTeaserHint = (cents: number) => cents < 99;
-export function hintTierLabel(cents: number) {
-  return isTeaserHint(cents) ? `${formatHintPrice(cents)} · Free teaser` : `${formatHintPrice(cents)} · Paid`;
 }
 
 export function liveCampusPins(pins: CampusPin[], now = Date.now()): CampusPin[] {
@@ -442,6 +445,19 @@ export function useSpotlights() {
       const { data, error } = await supabase.from("campus_spotlights").select("pin_id").gt("ends_at", new Date().toISOString()).limit(200);
       if (error) throw error;
       return new Set((data ?? []).map(row => row.pin_id));
+    },
+  });
+}
+
+/** My Hint Credits. Only server payment code adds credits; spending one goes through `use_hint_credit`. */
+export const hintCreditsKey = (myId?: string) => ["hint-credits", myId ?? null] as const;
+export function useHintCredits(myId?: string) {
+  return useQuery({
+    queryKey: hintCreditsKey(myId), enabled: !!myId, staleTime: 30_000,
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await supabase.from("hint_credits").select("balance").eq("user_id", myId ?? "").maybeSingle();
+      if (error) throw error;
+      return data?.balance ?? 0;
     },
   });
 }

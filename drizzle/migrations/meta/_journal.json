@@ -36,6 +36,13 @@
       "when": 1798729377995,
       "tag": "0004_comment_threads_search_and_quiet_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798732141798,
+      "tag": "0005_pin_hint_freemium_and_hint_credits",
+      "breakpoints": true
     }
   ]
 }

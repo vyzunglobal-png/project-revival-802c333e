@@ -1,4 +1,4 @@
-import { Bell, Crown, Film, Gift, LocateFixed, Megaphone, MapPin, Navigation, Radio, Search, Sparkles, Store, Swords, LocateFixed as Recenter, Unlock, X, Zap } from "lucide-react";
+import { Bell, Crown, Gift, Lock, LocateFixed, Megaphone, MapPin, Navigation, Radio, Search, Sparkles, Store, Swords, LocateFixed as Recenter, Unlock, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,11 +7,10 @@ import type { PaidAction } from "./PaidActionSheet";
 import { ActionDialog } from "./ActionDialog";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
 import { supabase } from "@/integrations/supabase/client";
-import { directionsUrl, isSpotLive, sponsoredSpotsKey, suggestUsernames, useSponsoredSpots, type SponsoredSpot, campusPinsKey, filterPins, findPinByUsername, formatHintPrice, hintTierLabel, isTeaserHint, HINT_TIERS, normalizePinLocation, parseMapSearch, PIN_EMOJIS, SEARCH_DEBOUNCE_MS, searchPlaces, useCampusPins, useFriendIds, useMyPinHints, useSpotlights, type CampusPin, type LatLng, type MapFilter, type PlaceResult } from "@/lib/campus-pins";
+import { directionsUrl, isSpotLive, sponsoredSpotsKey, suggestUsernames, useSponsoredSpots, type SponsoredSpot, campusPinsKey, filterPins, findPinByUsername, hintCreditsKey, hintMode, hintCents, HINT_OPTIONS, useHintCredits, normalizePinLocation, parseMapSearch, PIN_EMOJIS, SEARCH_DEBOUNCE_MS, searchPlaces, useCampusPins, useFriendIds, useMyPinHints, useSpotlights, type CampusPin, type LatLng, type MapFilter, type PlaceResult } from "@/lib/campus-pins";
 import { entitlementsKey, useEntitlements, usePublicPerks } from "@/lib/entitlements";
-import { CAMPUS_TAKEOVER, SPOTLIGHT_TIERS, SURPRISE_PACK, VIBE_BOOST, productPrice } from "@/lib/pricing";
+import { CAMPUS_TAKEOVER, HINT_CREDIT_PACKS, PIN_HINT, SPOTLIGHT_TIERS, SURPRISE_PACK, VIBE_BOOST, VIP_HALO, productPrice } from "@/lib/pricing";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { RewardPlayer } from "./SuspenseReveals";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { VibeMap, type VibeMapHandle } from "./VibeMap";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,8 @@ const SPOT_PIN: PaidAction = { title: "Sponsored Café / Spot Pin", price: "$99/
 const field = "w-full rounded-xl border border-glass-border bg-transparent px-3 py-2 text-sm outline-hidden";
 const spotWhere = (label: string, at: LatLng) => label || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`;
 type CafeForm = { name: string; offer: string; label: string; at: LatLng | null };
-const VIP_GLOW: PaidAction = { title: "VIP Halo", price: "$4.99/mo", description: "A glowing VIP highlight around your pin on the Vibe Map. It switches on only after a verified payment." };
+const VIP_GLOW: PaidAction = { title: VIP_HALO.name, price: productPrice(VIP_HALO), description: `${VIP_HALO.blurb} It switches on only after a verified payment.` };
+const HALO_LABEL = `Add VIP Halo · ${productPrice(VIP_HALO)}`;
 const TAKEOVER: PaidAction = { title: CAMPUS_TAKEOVER.name, price: productPrice(CAMPUS_TAKEOVER), description: "Replace the campus banner with your own message for one hour. It runs only after a verified payment." };
 const boostRow = "flex w-full items-center gap-3 rounded-2xl border border-glass-border px-4 py-3 text-left tap active:tap-active";
 const round = "h-9 w-9 rounded-full bg-background";
@@ -56,8 +56,8 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
   const [boost, setBoost] = useState(false);
   const [spotlight, setSpotlight] = useState(false);
   const [spotlightNote, setSpotlightNote] = useState<string | null>(null);
-  const [watching, setWatching] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [unlockNote, setUnlockNote] = useState<string | null>(null);
   const plan = useEntitlements();
   const lit = useSpotlights();
   const [spot, setSpot] = useState<LatLng | null>(null);
@@ -86,13 +86,14 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
   const mine = myPins[0];
   const canAddPin = myPins.length < plan.perks.pinLimit;
   const myHints = useMyPinHints(myId);
+  const credits = useHintCredits(myId).data ?? 0;
   const owners = useMemo(() => [...new Set((all ?? []).map(p => p.user_id))], [all]);
   const publicPerks = usePublicPerks(owners);
   const noSpotlights = useMemo(() => new Set<string>(), []);
   const noPerks = useMemo(() => ({}), []);
   // A hint someone else left on the selected pin, shown once this viewer has unlocked it.
   const selectedHint = useQuery({
-    queryKey: ["pin-hint", selected?.id, myId], enabled: !!selected && !!myId && selected.user_id !== myId && !!selected.hint_price_cents, staleTime: 60_000,
+    queryKey: ["pin-hint", selected?.id, myId], enabled: !!selected && selected.user_id !== myId && selected.hint_price_cents != null && (!!myId || hintMode(selected.hint_price_cents) === "teaser"), staleTime: 60_000,
     queryFn: async () => (await supabase.rpc("reveal_pin_hint", { _pin: selected?.id ?? "" })).data ?? null,
   });
 
@@ -232,7 +233,7 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
 
   async function savePin() {
     if (!session || !spot) return;
-    const price = tier && hint.trim() ? tier : null;
+    const price = tier !== null && hint.trim() ? tier : null;
     const hasHalo = !!editing?.glow || plan.perks.halo;
     const glowAfter = wantGlow && !hasHalo;
     setSaving(true);
@@ -240,7 +241,7 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
     const optimistic: CampusPin = { id: editing?.id ?? crypto.randomUUID(), user_id: session.user.id, emoji, note: note.trim(), lat: spot.lat, lng: spot.lng, hint_price_cents: price, glow: editing?.glow ?? false, expires_at: new Date(Date.now() + plan.perks.pinHours * 3_600_000).toISOString(), username: profile?.username, avatar_url: profile?.avatar_url ?? null, pending: true };
     cache.setQueryData<CampusPin[]>(campusPinsKey, prev => [optimistic, ...(prev ?? []).filter(p => p.id !== optimistic.id && (plan.perks.pinLimit > 1 || p.user_id !== session.user.id))]);
     setSpot(null);
-    const { error } = await supabase.rpc("save_campus_pin", { _emoji: emoji, _note: note.trim().slice(0, 80), _lat: spot.lat, _lng: spot.lng, ...(price ? { _hint_price_cents: price, _hint: hint.trim().slice(0, 120) } : {}), ...(editing ? { _pin_id: editing.id } : {}) });
+    const { error } = await supabase.rpc("save_campus_pin", { _emoji: emoji, _note: note.trim().slice(0, 80), _lat: spot.lat, _lng: spot.lng, ...(price !== null ? { _hint_price_cents: price, _hint: hint.trim().slice(0, 120) } : {}), ...(editing ? { _pin_id: editing.id } : {}) });
     setSaving(false); setEditing(null);
     if (error) {
       cache.setQueryData(campusPinsKey, previous);
@@ -263,12 +264,14 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
     void cache.invalidateQueries({ queryKey: entitlementsKey(myId) });
   }
 
-  /** Platinum perk: open a free teaser hint without the video. */
-  async function skipTeaser(pin: CampusPin) {
-    setUnlocking(true);
-    const { error } = await supabase.rpc("claim_plan_hint", { _kind: "pin", _target: pin.id });
+  /** Spend one Hint Credit on a Locked Mystery Hint. The server checks the pin, takes the credit and records the unlock. */
+  async function useCredit(pin: CampusPin) {
+    setUnlocking(true); setUnlockNote(null);
+    const { error } = await supabase.rpc("use_hint_credit", { _pin: pin.id });
     setUnlocking(false);
-    if (!error) void selectedHint.refetch();
+    void cache.invalidateQueries({ queryKey: hintCreditsKey(myId) });
+    if (error) { setUnlockNote(error.message.includes("no_credits") ? "You have no Hint Credits left." : "The hint couldn't be unlocked. No credit was used. Try again."); return; }
+    void selectedHint.refetch();
   }
 
   async function removePin(pin: CampusPin) {
@@ -453,25 +456,30 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
         </div>
         <input value={note} onChange={e => setNote(e.target.value)} maxLength={80} placeholder="Add a short note (optional)" aria-label="Pin note" className="w-full rounded-xl border border-glass-border bg-transparent px-3 py-2 text-sm outline-hidden" />
         <div className="space-y-2">
-          <p className="text-xs font-semibold">Paid hint (optional)</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Hint unlock price">
-            <Button type="button" size="sm" variant={tier === null ? "default" : "outline"} aria-pressed={tier === null} onClick={() => setTier(null)}>No hint</Button>
-            {HINT_TIERS.map(cents => <Button key={cents} type="button" size="sm" variant={tier === cents ? "default" : "outline"} aria-pressed={tier === cents} onClick={() => setTier(cents)}>{hintTierLabel(cents)}</Button>)}
+          <p className="text-xs font-semibold">Hint on your pin</p>
+          <div className="grid gap-2" role="radiogroup" aria-label="Hint type">
+            {HINT_OPTIONS.map(option => {
+              const on = hintMode(tier) === option.mode;
+              return (
+                <button key={option.mode} type="button" role="radio" aria-checked={on} onClick={() => setTier(hintCents(option.mode))} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border px-3 py-2 text-left tap active:tap-active", on ? "border-cyan bg-accent" : "border-glass-border")}>
+                  <span className="min-w-0"><span className="block text-sm font-semibold">{option.label}</span><span className="block text-xs text-muted-foreground">{option.note}</span></span>
+                  <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", option.tag === "Paid" ? "border-gold/60 text-gold" : "border-emerald/60 text-emerald")}>{option.tag}</span>
+                </button>
+              );
+            })}
           </div>
-          {tier !== null && <input value={hint} onChange={e => setHint(e.target.value)} maxLength={120} placeholder="Secret hint people unlock" aria-label="Secret hint" className="w-full rounded-xl border border-glass-border bg-transparent px-3 py-2 text-sm outline-hidden" />}
-          <p className="text-xs text-muted-foreground">Add a Mystery Hint Boost ($0.99) — app feature only, no user payouts.</p>
-          {tier !== null && <p className="text-xs text-muted-foreground">{isTeaserHint(tier) ? "Free teaser: others unlock your hint by watching a short video. Nobody is charged." : `Your hint stays hidden until someone unlocks it for ${formatHintPrice(tier)}.`}</p>}
+          {tier !== null && <input value={hint} onChange={e => setHint(e.target.value)} maxLength={120} placeholder={hintMode(tier) === "locked" ? "Your locked hint" : "Your teaser hint"} aria-label="Hint text" className="w-full rounded-xl border border-glass-border bg-transparent px-3 py-2 text-sm outline-hidden" />}
         </div>
         {editing?.glow || plan.perks.halo
           ? <p className="flex items-center gap-1.5 text-xs font-semibold text-gold"><Sparkles className="h-3.5 w-3.5" />VIP Halo is active on your pin</p>
-          : <label className="flex items-center gap-2 rounded-xl border border-gold/50 px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={wantGlow} onChange={e => setWantGlow(e.target.checked)} className="h-4 w-4 accent-[var(--vz-gold)]" /><Sparkles className="h-4 w-4 text-gold" />Add VIP Halo · $4.99/mo</label>}
+          : <label className="flex items-center gap-2 rounded-xl border border-gold/50 px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={wantGlow} onChange={e => setWantGlow(e.target.checked)} className="h-4 w-4 accent-[var(--vz-gold)]" /><Sparkles className="h-4 w-4 text-gold" /><span className="min-w-0"><span className="block">{HALO_LABEL}</span><span className="block text-xs font-normal text-muted-foreground">Glowing halo ring + priority visibility. App feature, no user payouts.</span></span></label>}
         <Button className="bg-gradient-vyzun" disabled={saving || (tier !== null && !hint.trim())} onClick={() => void savePin()}><MapPin />{saving ? "Pinning…" : "Drop pin"}</Button>
       </ActionDialog>
       <ActionDialog title={selected ? `${selected.emoji} @${selected.username ?? "viber"}` : null} description={selected ? `${selected.note || "Dropped a pin here."} · ${hoursLeft(selected.expires_at)}` : undefined} onClose={() => setSelected(null)}>
         {selected && (selected.user_id === myId
           ? <>
-              {selected.hint_price_cents && <p className="text-sm text-muted-foreground">Your hint ({isTeaserHint(selected.hint_price_cents) ? "free teaser" : `${formatHintPrice(selected.hint_price_cents)} to unlock`}): <span className="font-semibold text-foreground">{myHints.data?.[selected.id] || "…"}</span></p>}
-              {selected.glow || plan.perks.halo ? <p className="flex items-center gap-1.5 text-xs font-semibold text-gold"><Sparkles className="h-3.5 w-3.5" />VIP Halo is active</p> : <Button variant="outline" className="border-gold/60" onClick={() => pay(VIP_GLOW)}><Sparkles className="text-gold" />Add VIP Halo · $4.99/mo</Button>}
+              {selected.hint_price_cents != null && <p className="text-sm text-muted-foreground">{hintMode(selected.hint_price_cents) === "teaser" ? "Your Free Teaser Hint" : `Your Locked Mystery Hint (${productPrice(PIN_HINT)} to unlock)`}: <span className="font-semibold text-foreground">{myHints.data?.[selected.id] || "…"}</span></p>}
+              {selected.glow || plan.perks.halo ? <p className="flex items-center gap-1.5 text-xs font-semibold text-gold"><Sparkles className="h-3.5 w-3.5" />VIP Halo is active</p> : <Button variant="outline" className="border-gold/60" onClick={() => pay(VIP_GLOW)}><Sparkles className="text-gold" />{HALO_LABEL}</Button>}
               {plan.perks.spotlightCredit && (lit.data?.has(selected.id)
                 ? <p className="flex items-center gap-1.5 text-xs font-semibold text-gold"><Crown className="h-3.5 w-3.5" />In the Campus Spotlight</p>
                 : <Button variant="outline" className="border-gold/60" disabled={plan.spotlightUsed} onClick={() => void spendSpotlightCredit(selected)}><Crown className="text-gold" />{plan.spotlightUsed ? "Spotlight credit used this month" : "Use my monthly Spotlight credit"}</Button>)}
@@ -479,19 +487,28 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
               <div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => { const pin = selected; setSelected(null); startPinning(pin); }}>Move pin</Button><Button variant="outline" className="border-destructive/60 text-destructive" onClick={() => void removePin(selected)}>Remove pin</Button></div>
             </>
           : <>
-              {selected.hint_price_cents && (selectedHint.data
-                ? <p className="flex items-start gap-2 rounded-xl border border-glass-border px-3 py-2 text-sm"><Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald" /><span className="min-w-0 break-words">{selectedHint.data}</span></p>
-                : isTeaserHint(selected.hint_price_cents)
-                  ? <>
-                      {plan.perks.skipTeaser && <Button variant="outline" className="border-gold/60" disabled={unlocking} onClick={() => void skipTeaser(selected)}><Unlock className="text-gold" />{unlocking ? "Unlocking…" : "Skip the video · Platinum"}</Button>}
-                      <Button className="h-auto whitespace-normal bg-gradient-vyzun py-2.5" disabled={!session} onClick={() => setWatching(selected.id)}><Film />Watch short video to unlock (Free teaser)</Button>
-                      {!session && <p className="text-xs text-muted-foreground">Sign in to unlock hints.</p>}
-                    </>
-                  : <Button className="bg-gradient-vyzun" onClick={() => pay({ title: "Mystery Hint Boost", price: formatHintPrice(selected.hint_price_cents ?? 0), description: `See the secret hint @${selected.username ?? "viber"} left on this pin. App feature only, no user payouts. It unlocks only after a verified payment.` })}>Mystery Hint Boost · {formatHintPrice(selected.hint_price_cents)}</Button>)}
+              {selected.hint_price_cents != null && (selectedHint.data
+                ? <p className="flex items-start gap-2 rounded-xl border border-glass-border px-3 py-2 text-sm"><Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald" /><span className="min-w-0 break-words"><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{hintMode(selected.hint_price_cents) === "teaser" ? "Free Teaser Hint" : "Mystery Hint unlocked"}</span>{selectedHint.data}</span></p>
+                : hintMode(selected.hint_price_cents) === "locked" && !selectedHint.isLoading && (
+                  <div className="space-y-2 rounded-xl border border-glass-border p-3">
+                    <p className="flex items-center gap-2 text-sm font-semibold"><Lock className="h-4 w-4 shrink-0 text-gold" />Locked Mystery Hint</p>
+                    {!session
+                      ? <p className="text-xs text-muted-foreground">Sign in to unlock hints.</p>
+                      : <>
+                          {credits > 0
+                            ? <Button className="w-full bg-gradient-vyzun" disabled={unlocking} onClick={() => void useCredit(selected)}><Unlock />{unlocking ? "Unlocking…" : "Use 1 Hint Credit"}</Button>
+                            : <Button className="w-full bg-gradient-vyzun" onClick={() => pay({ title: "Unlock Hint", price: productPrice(PIN_HINT), description: `See the Locked Mystery Hint @${selected.username ?? "viber"} left on this pin. App feature only, no user payouts. It unlocks only after a verified payment.` })}><Unlock />Unlock Hint · {productPrice(PIN_HINT)}</Button>}
+                          <p className="text-xs text-muted-foreground">{credits > 0 ? `You have ${credits} Hint ${credits === 1 ? "Credit" : "Credits"}.` : "Or save with a bundle of Hint Credits:"}</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {HINT_CREDIT_PACKS.map((pack, i) => <Button key={pack.id} variant="outline" className="h-auto whitespace-normal px-2 py-2 text-xs" onClick={() => pay({ title: pack.name, price: productPrice(pack), description: `${pack.blurb} Credits are added only after a verified payment.` })}>{i === 0 ? "Get " : ""}{pack.name} · {productPrice(pack)}</Button>)}
+                          </div>
+                          {unlockNote && <p role="alert" className="text-xs font-semibold text-destructive">{unlockNote}</p>}
+                        </>}
+                  </div>
+                ))}
               {selected.username && <div className="grid grid-cols-2 gap-2"><Button asChild variant="outline"><Link to="/profile" search={{ u: selected.username }}>View profile</Link></Button><Button asChild className="bg-gradient-secret"><Link to="/messages" search={{ to: selected.username }}>Message</Link></Button></div>}
             </>)}
       </ActionDialog>
-      {watching && <RewardPlayer kind="pin" id={watching} tier={1} onClose={() => setWatching(null)} onDone={() => { setWatching(null); void selectedHint.refetch(); }} />}
       <ActionDialog title={spotlight ? "Daily Campus Spotlight" : null} description="Your pin is highlighted on the Campus Map for one day. Three fixed prices — nobody bids." onClose={() => setSpotlight(false)}>
         {SPOTLIGHT_TIERS.map(item => (
           <button key={item.id} type="button" className={boostRow} onClick={() => { setSpotlight(false); onPay({ title: item.name, price: productPrice(item), description: `${item.blurb} It starts only after a verified payment.` }); }}>
@@ -507,7 +524,7 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
           <SheetHeader><SheetTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-cyan" />Boost</SheetTitle><SheetDescription>Stand out on the Campus Map. Each boost starts only after a verified payment.</SheetDescription></SheetHeader>
           <div className="mt-4 grid gap-2">
             <button type="button" className={boostRow} onClick={() => { setBoost(false); onPay(TAKEOVER); }}><Radio className="h-5 w-5 shrink-0 text-magenta" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Campus Takeover</span><span className="block text-xs text-muted-foreground">Your message on the campus banner for one hour</span></span><span className="shrink-0 text-sm font-bold">$199/hr</span></button>
-            <button type="button" className={boostRow} onClick={() => { setBoost(false); onPay(VIP_GLOW); }}><Sparkles className="h-5 w-5 shrink-0 text-gold" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">VIP Halo</span><span className="block text-xs text-muted-foreground">{plan.perks.halo ? "Included in your Platinum plan" : "A glowing highlight around your pin"}</span></span><span className="shrink-0 text-sm font-bold">$4.99/mo</span></button>
+            <button type="button" className={boostRow} onClick={() => { setBoost(false); onPay(VIP_GLOW); }}><Sparkles className="h-5 w-5 shrink-0 text-gold" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">VIP Halo</span><span className="block text-xs text-muted-foreground">{plan.perks.halo ? "Included in your Platinum plan" : "Glowing halo ring + priority visibility"}</span></span><span className="shrink-0 text-sm font-bold">{productPrice(VIP_HALO)}</span></button>
             <button type="button" className={boostRow} onClick={() => { setBoost(false); openCafe(); }}><Store className="h-5 w-5 shrink-0 text-emerald" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Advertise Your Café / Spot</span><span className="block text-xs text-muted-foreground">A gold pin with your student offer</span></span><span className="shrink-0 text-sm font-bold">$99/mo</span></button>
           </div>
         </SheetContent>

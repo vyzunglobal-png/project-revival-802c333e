@@ -6,9 +6,9 @@ export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
       { title: "Pricing — VYZUN" },
-      { name: "description", content: "Every VYZUN price in one place: Platinum Pass and Platinum Creator subscriptions, one-time unlocks, Campus Spotlight and supporter items. Fixed prices, no coins or credits." },
+      { name: "description", content: "Every VYZUN price in one place: Platinum Pass and Platinum Creator subscriptions, one-time unlocks, Campus Spotlight and supporter items. Fixed prices, no coins, no bidding." },
       { property: "og:title", content: "Pricing — VYZUN" },
-      { property: "og:description", content: "Fixed prices for VYZUN subscriptions and one-time unlocks. No coins, no credits wallet, no bidding." },
+      { property: "og:description", content: "Fixed prices for VYZUN subscriptions and one-time unlocks. No coins, no bidding." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -44,12 +44,12 @@ function PricingPage() {
     <LegalPage
       title="Pricing"
       updated="December 21, 2026"
-      intro="VYZUN is free to use. These are all the optional paid features. Every price is fixed and shown in US dollars before you pay. There are no coins, no credits wallet and no bidding."
+      intro="VYZUN is free to use. These are all the optional paid features. Every price is fixed and shown in US dollars before you pay. There are no coins and no bidding."
       sections={[
         { heading: "Platinum plans (monthly subscriptions)", body: <div className="grid gap-3 sm:grid-cols-2"><Plan product={PLATINUM_PASS} perks={PASS_PERKS} /><Plan product={PLATINUM_CREATOR} perks={CREATOR_PERKS} /></div> },
         { heading: "Other subscriptions", body: <PriceList items={SUBSCRIPTIONS.filter((item) => item.id !== PLATINUM_PASS.id && item.id !== PLATINUM_CREATOR.id)} /> },
         { heading: "Daily Campus Spotlight", body: <><p>Three fixed daily tiers. Nobody bids; the price is the same for everyone.</p><PriceList items={[...SPOTLIGHT_TIERS, CAMPUS_TAKEOVER]} /></> },
-        { heading: "One-time unlocks", body: <><p>Nothing is charged to a card below $0.99. Smaller hints are free teasers that unlock with a short video.</p><PriceList items={ONE_TIME} /></> },
+        { heading: "One-time unlocks", body: <><p>Nothing is charged to a card below $0.99. A map pin can carry a Free Teaser Hint that everyone can read, or a Locked Mystery Hint that opens for $0.99 or one Hint Credit. Hint Credits only open map pin hints and have no cash value.</p><PriceList items={ONE_TIME} /></> },
         { heading: "Supporter items", body: <><p>Non-transferable digital supporter items. They have no cash value and cannot be paid out or withdrawn.</p><PriceList items={SUPPORTER_ITEMS} /></> },
         {
           heading: "How paying works",

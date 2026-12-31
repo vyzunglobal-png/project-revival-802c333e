@@ -1320,6 +1320,25 @@ export type Database = {
           },
         ]
       }
+      hint_credits: {
+        Row: {
+          balance: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       moderation_actions: {
         Row: {
           action: string
@@ -3061,6 +3080,7 @@ export type Database = {
         Args: { _tap?: string; _views?: string[] }
         Returns: undefined
       }
+      use_hint_credit: { Args: { _pin: string }; Returns: number }
       use_spotlight_credit: { Args: { _pin: string }; Returns: string }
       vibe_list: {
         Args: { _kind: string; _user_id: string }
