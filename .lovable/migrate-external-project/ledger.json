@@ -1,0 +1,125 @@
+{
+ "source": "code-archive",
+ "artifact": "project-migration-studio-9a1cf2a0-main.zip",
+ "capabilities": [
+  {
+   "capability": "code",
+   "source": "TanStack Start app (Vyzun): 18 routes, components, hooks, 35 test files",
+   "outcome": "migrate",
+   "status": "verified",
+   "next_action": "None. Typecheck clean, 149 tests pass; onboarding, home, reels, secrets, messages, search, notifications, profile, pricing, terms, privacy, refund and audio open without errors."
+  },
+  {
+   "capability": "schema",
+   "source": "5 SQL migrations in drizzle/migrations (0000-0004)",
+   "outcome": "migrate",
+   "status": "verified",
+   "next_action": "None. 5 migrations applied byte for byte: 60 tables, 151 policies, row security on every table. Performance advisor notes carried over from the source."
+  },
+  {
+   "capability": "records",
+   "source": "Postgres tables on the previous Lovable Cloud backend; no record export in archive",
+   "outcome": "migrate",
+   "status": "pending",
+   "next_action": "Request per-table CSV/JSON exports from the previous project"
+  },
+  {
+   "capability": "auth_identities",
+   "source": "Supabase-style email+password and Google sign-in on the previous backend; no user export in archive",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "Replaced by Lovable Auth hosted sign-in: Google, email+password with email verification, email code, Sign in with Lovable; password change, sessions and account deletion on the hosted account page. Imported-user ID mapping and first-login flow wait on a user export (emails and original user IDs)."
+  },
+  {
+   "capability": "authorization",
+   "source": "RLS policies, user_roles, requireSupabaseAuth middleware",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "Signed-out reads of private tables return nothing; the test account got its own profile, preferences and role through the access rules. Cross-user denial with two real accounts and imported-user access not exercised."
+  },
+  {
+   "capability": "uploaded_file_bytes",
+   "source": "Private buckets avatars, reel-media, reels, posts, chat-media; no file bytes in archive",
+   "outcome": "migrate",
+   "status": "pending",
+   "next_action": "Private buckets avatars, reel-media, reels, posts, chat-media created with source policies; request existing media files; upload flow not exercised."
+  },
+  {
+   "capability": "external_providers",
+   "source": "Lovable AI Gateway; OpenFreeMap/OpenStreetMap tiles, Nominatim/Photon search, iTunes search (keyless)",
+   "outcome": "preserve",
+   "status": "partial",
+   "next_action": "AI Gateway enabled, but the signed-in VYZUN AI call answered 402: the workspace has no AI credits. Aura scan, companion chat, Reel review, message safety and map search not exercised."
+  },
+  {
+   "capability": "public_endpoints",
+   "source": "src/routes/api/public/vyzun-ai.ts",
+   "outcome": "preserve",
+   "status": "partial",
+   "next_action": "Caller now verified from the Lovable Auth session on the server; signed-out call refused (401). Signed-in call reached the AI and stopped at 402 (no credits)."
+  },
+  {
+   "capability": "callbacks",
+   "source": "Google sign-in via the previous managed broker",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "Replaced by /api/auth/*; Sign in reaches the hosted sign-in page. A real Google sign-in was not exercised."
+  },
+  {
+   "capability": "webhooks",
+   "source": "None in code",
+   "outcome": "none",
+   "status": "verified",
+   "next_action": "None"
+  },
+  {
+   "capability": "schedules",
+   "source": "None",
+   "outcome": "none",
+   "status": "verified",
+   "next_action": "None"
+  },
+  {
+   "capability": "realtime",
+   "source": "chat_messages, campus_pins, notifications in the realtime publication",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "chat_messages, notifications, campus_pins are in the realtime publication; live delivery between two accounts not exercised."
+  },
+  {
+   "capability": "secrets",
+   "source": ".env in archive excluded",
+   "outcome": "replace",
+   "status": "verified",
+   "next_action": "None. This project's own platform-provided values are used."
+  },
+  {
+   "capability": "account_deletion",
+   "source": "deleteMyAccount removes media, profile and the sign-in account",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "In-app delete removes media and the profile; the sign-in account is deleted by its owner on the hosted account page (turned on). Not exercised."
+  },
+  {
+   "capability": "brand_asset",
+   "source": "Logo asset pointer to the previous project's CDN",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "Previous logo pointer was unreachable here; logo re-uploaded from the 64px app icon in the archive. Request the full-size logo file."
+  },
+  {
+   "capability": "cutover",
+   "source": "New Lovable Cloud backend",
+   "outcome": "migrate",
+   "status": "pending",
+   "next_action": "Publish after data import or skip"
+  },
+  {
+   "capability": "verification",
+   "source": "Build, tests, routes, sign-in, data flow",
+   "outcome": "migrate",
+   "status": "partial",
+   "next_action": "Done: typecheck, 149 tests, 12 routes signed in, sign-in handoff, test-account profile creation, signed-out denial. Not exercised: real sign-up, Google, uploads, two-account chat, Reels publishing, camera scan, AI replies (no credits), account deletion."
+  }
+ ]
+}

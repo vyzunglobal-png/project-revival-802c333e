@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798729213135,
+      "tag": "0000_vyzun_core_creator_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798729244689,
+      "tag": "0001_vyzun_live_features_through_entitlements",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798729269964,
+      "tag": "0002_feed_show_on_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798729316461,
+      "tag": "0003_chat_media_and_delete_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798729377995,
+      "tag": "0004_comment_threads_search_and_quiet_notifications",
+      "breakpoints": true
+    }
+  ]
+}
