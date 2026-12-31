@@ -29,12 +29,9 @@ type Look = { halo: boolean; frame: Frame | null; spotlight: boolean };
 /** The map zooms past the sharpest street tiles (`native`) by enlarging them, so villages and streets can be inspected closely. */
 const MAX_ZOOM = 21;
 /**
- * The map is drawn from vector data (OpenFreeMap's "liberty" style over OpenStreetMap), so roads, parks, schools and
- * university names stay razor sharp on high-density screens at every zoom, anywhere in the world. No key is needed.
+ * The one and only base layer: OpenStreetMap's Standard picture tiles, shown exactly as OpenStreetMap draws them
+ * (every village, road, building, footpath and place label), with no other style, filter or fallback layer.
  */
-const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
-const VECTOR_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
-/** Fallback for devices that can't draw the vector map: OpenStreetMap's standard picture tiles. */
 const STREET = { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", native: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors' };
 const TILE_RETRIES = 2;
 /** Below this zoom, pins that would overlap are drawn as one counted cluster. */
@@ -127,7 +124,6 @@ export const VibeMap = forwardRef<VibeMapHandle, Props>(function VibeMap({ pins,
   const home = useRef<(LatLng & { zoom: number }) | null>(null);
   const [attempt, setAttempt] = useState(0);
   const tiles = useRef<Leaflet.TileLayer | null>(null);
-  const vector = useRef<Leaflet.Layer | null>(null);
   const place = useRef<{ target: (LatLng & { name: string }) | null; marker: Leaflet.Marker | null }>({ target: null, marker: null });
 
   // Leaflet ignores zoom taps while a zoom is animating, so quick taps on + / − are queued here and applied in turn.
@@ -144,44 +140,8 @@ export const VibeMap = forwardRef<VibeMapHandle, Props>(function VibeMap({ pins,
     if (busy.current) busy.current.hidden = !on;
   }
 
-  /** Draws the sharp vector map; falls back to picture tiles when the device can't run it or it fails before first paint. */
-  async function drawLayer() {
-    const L = lib.current, m = map.current;
-    if (!L || !m) return;
-    try {
-      const probe = document.createElement("canvas");
-      if (!probe.getContext("webgl2") && !probe.getContext("webgl")) throw new Error("no_webgl");
-      const [gl, worker, plugin] = await Promise.all([
-        import("maplibre-gl"),
-        import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
-        import("@maplibre/maplibre-gl-leaflet"),
-        import("maplibre-gl/dist/maplibre-gl.css"),
-      ]);
-      if (map.current !== m) return;
-      gl.setWorkerUrl(worker.default);
-      const layer = plugin.maplibreGL({ style: VECTOR_STYLE, attributionControl: false });
-      tiles.current?.remove(); tiles.current = null;
-      layer.addTo(m);
-      vector.current = layer;
-      m.attributionControl.addAttribution(VECTOR_CREDIT);
-      setLoading(true);
-      setTrouble(false);
-      let painted = false;
-      const view = layer.getMaplibreMap();
-      const fallBack = () => {
-        if (painted || vector.current !== layer) return;
-        layer.remove(); vector.current = null;
-        m.attributionControl.removeAttribution(VECTOR_CREDIT);
-        drawRaster();
-      };
-      view.once("load", () => { painted = true; setLoading(false); });
-      view.on("error", fallBack);
-    } catch {
-      if (map.current === m) drawRaster();
-    }
-  }
-
-  function drawRaster() {
+  /** Draws the OpenStreetMap Standard tiles. */
+  function drawLayer() {
     const L = lib.current, m = map.current;
     if (!L || !m) return;
     tiles.current?.remove();
@@ -335,7 +295,7 @@ export const VibeMap = forwardRef<VibeMapHandle, Props>(function VibeMap({ pins,
         observer = new ResizeObserver(() => m.invalidateSize());
         observer.observe(el);
         lib.current = L; map.current = m;
-        void drawLayer();
+        drawLayer();
         drawPlace();
         syncMarkers();
         syncSpots();
@@ -350,7 +310,7 @@ export const VibeMap = forwardRef<VibeMapHandle, Props>(function VibeMap({ pins,
       markers.current.clear();
       spotMarkers.current.clear();
       try { map.current?.remove(); } catch { /* already gone */ }
-      map.current = null; tiles.current = null; vector.current = null; place.current.marker = null;
+      map.current = null; tiles.current = null; place.current.marker = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
@@ -397,7 +357,7 @@ export const VibeMap = forwardRef<VibeMapHandle, Props>(function VibeMap({ pins,
       {status === "ready" && trouble && (
         <p role="alert" className="absolute inset-x-6 top-1/2 z-[2] -translate-y-1/2 rounded-xl border border-glass-border bg-background px-3 py-2 text-center text-xs font-semibold text-foreground">
           The map isn't loading right now. Pins still work.{" "}
-          <button className="text-cyan underline" onClick={() => void drawLayer()}>Retry</button>
+          <button className="text-cyan underline" onClick={() => drawLayer()}>Retry</button>
         </p>
       )}
     </>

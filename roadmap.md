@@ -1,3 +1,9 @@
+# Map lock and final verification (31 Dec 2026)
+- [x] Campus Map shows only OpenStreetMap Standard tiles with its credit; the vector style and its packages are removed; a test guards it.
+- [x] Map checked signed in, in Dark and Light: tiles, credit, filters, Boost, Recenter, Pin Yours, and a village search that flies to the place.
+- [x] Tests added for Vibe Feed video limits (60s / 50 MB), comment threads and notification collapsing; search-history tests re-run; 161 tests pass.
+- [ ] Theme sync in sheets, video upload and playback, comment actions, per-account search history and notification anti-spam: covered by tests only this round; not clicked through, since the app has no posts, comments or second account yet.
+
 # Final production polish (30 Dec 2026, after the move)
 - [x] Cleanup: nothing uncommitted; no @polish_tester profile or "Polish check" posts existed.
 - [x] Privacy toggles and Creator payout row checked as a signed-in test user; quick taps now always save the last choice.
