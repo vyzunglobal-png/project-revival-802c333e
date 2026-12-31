@@ -1,4 +1,4 @@
-import logoAsset from "@/assets/vyzun-logo.png.asset.json";
+import logoAsset from "@/assets/vyzun-logo-hd.png.asset.json";
 import { cn } from "@/lib/utils";
 
 const logoUrl = logoAsset.url;

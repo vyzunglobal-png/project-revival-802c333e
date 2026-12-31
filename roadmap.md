@@ -102,4 +102,4 @@
 
 ## Logo sharpness
 - [x] Splash glow moved behind the logo; `favicon.ico` now the VYZUN mark (was the template icon)
-- [ ] Waiting on the original high-resolution logo file (only a 64px copy exists): then replace the logo asset, add Apple touch icon and home-screen icons
+- [x] Sharp 1024px logo rebuilt from the owner's screenshot; used in app, favicon, Apple touch icon and home-screen icons (swap in the true original file if the owner sends it)
