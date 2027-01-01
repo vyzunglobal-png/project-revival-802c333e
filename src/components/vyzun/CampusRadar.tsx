@@ -111,6 +111,7 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
   }, []);
   useEffect(() => () => clearTimeout(seen.current.timer), []);
   const selectPin = useCallback((pin: CampusPin) => {
+    setUnlockNote(null);
     setSelected(pin);
     if (pin.user_id !== myId && !pin.pending) void supabase.rpc("track_pin_events", { _tap: pin.id }).then(() => undefined);
   }, [myId]);
@@ -461,7 +462,7 @@ export function CampusRadar({ onPay }: { onPay: (a: PaidAction) => void }) {
             {HINT_OPTIONS.map(option => {
               const on = hintMode(tier) === option.mode;
               return (
-                <button key={option.mode} type="button" role="radio" aria-checked={on} onClick={() => setTier(hintCents(option.mode))} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border px-3 py-2 text-left tap active:tap-active", on ? "border-cyan bg-accent" : "border-glass-border")}>
+                <button key={option.mode} type="button" role="radio" aria-checked={on} onClick={() => setTier(hintCents(option.mode))} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border px-3 py-2 text-left tap active:tap-active", on ? "border-cyan bg-cyan/10" : "border-glass-border")}>
                   <span className="min-w-0"><span className="block text-sm font-semibold">{option.label}</span><span className="block text-xs text-muted-foreground">{option.note}</span></span>
                   <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", option.tag === "Paid" ? "border-gold/60 text-gold" : "border-emerald/60 text-emerald")}>{option.tag}</span>
                 </button>

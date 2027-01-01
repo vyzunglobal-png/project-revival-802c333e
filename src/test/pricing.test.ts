@@ -1,17 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { ALL_PRODUCTS, CHECKOUT_DISCLAIMER, MIN_CARD_CHARGE_CENTS, PLATINUM_CREATOR, PLATINUM_PASS, SPOTLIGHT_TIERS, SUPPORTER_ITEMS, SURPRISE_PACK, MATCH_REVEAL, hintUnlockMode, productPrice } from "@/lib/pricing";
+import { HINT_CREDIT_PACKS, PIN_HINT, VIBE_BOOST, VIP_HALO, ALL_PRODUCTS, CHECKOUT_DISCLAIMER, MIN_CARD_CHARGE_CENTS, PLATINUM_CREATOR, PLATINUM_PASS, SPOTLIGHT_TIERS, SUPPORTER_ITEMS, SURPRISE_PACK, MATCH_REVEAL, hintUnlockMode, productPrice } from "@/lib/pricing";
 import { perksFor } from "@/lib/entitlements";
-import { HINT_TIERS, hintTierLabel, isTeaserHint } from "@/lib/campus-pins";
+import { HINT_OPTIONS, hintCents, hintMode } from "@/lib/campus-pins";
 
 describe("payment safety", () => {
   it("never charges a card less than $0.99", () => {
     expect(MIN_CARD_CHARGE_CENTS).toBe(99);
     expect(ALL_PRODUCTS.filter((product) => product.cents < 99)).toEqual([]);
   });
-  it("makes $0.10, $0.25 and $0.50 pin hints free teasers and $0.99 a paid unlock", () => {
-    expect(HINT_TIERS.map(isTeaserHint)).toEqual([true, true, true, false]);
-    expect(hintTierLabel(25)).toBe("$0.25 · Free teaser");
-    expect(hintTierLabel(99)).toBe("$0.99 · Paid");
+  it("offers exactly No hint, Free Teaser Hint and Locked Mystery Hint ($0.99 to unlock)", () => {
+    expect(HINT_OPTIONS.map((o) => `${o.label} · ${o.tag}`)).toEqual(["No hint · Free", "Free Teaser Hint · Free", "Locked Mystery Hint ($0.99 to unlock) · Paid"]);
+    expect(HINT_OPTIONS.map((o) => hintCents(o.mode))).toEqual([null, 0, 99]);
+    expect([null, 0, 99].map(hintMode)).toEqual(["none", "teaser", "locked"]);
+    expect(HINT_OPTIONS.some((o) => /\$0\.(10|25|50)/.test(o.label))).toBe(false);
+  });
+  it("prices the hint unlock, credit bundles, Vibe Boost and VIP Halo", () => {
+    expect(productPrice(PIN_HINT)).toBe("$0.99");
+    expect(HINT_CREDIT_PACKS.map((p) => `${p.credits} Hint Credits · ${productPrice(p)}`)).toEqual(["5 Hint Credits · $2.99", "15 Hint Credits · $6.99"]);
+    expect(`${VIBE_BOOST.name} · ${productPrice(VIBE_BOOST)}`).toBe("Vibe Boost · $1.99");
+    expect(`${VIP_HALO.name} · ${productPrice(VIP_HALO)}`).toBe("VIP Halo · $4.99/mo");
+    expect([PIN_HINT, VIBE_BOOST, VIP_HALO, ...HINT_CREDIT_PACKS].every((p) => p.blurb.includes("no user payouts"))).toBe(true);
     expect(hintUnlockMode(50)).toBe("teaser");
     expect(hintUnlockMode(99)).toBe("paid");
   });

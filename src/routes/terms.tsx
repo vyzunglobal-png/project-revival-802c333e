@@ -46,7 +46,7 @@ function TermsPage() {
         ) },
         { heading: "Purchases and fixed prices", body: (
           <ul className="list-disc space-y-1 pl-5">
-            <li>Every paid feature has a fixed price, listed on the <Link to="/pricing" className="font-semibold text-cyan">Pricing</Link> page and shown before you pay. There is no bidding or auction, and no coins or credits wallet.</li>
+            <li>Every paid feature has a fixed price, listed on the <Link to="/pricing" className="font-semibold text-cyan">Pricing</Link> page and shown before you pay. There is no bidding or auction and no coins. Hint Credits only open map pin hints, have no cash value and cannot be paid out.</li>
             <li>A paid feature unlocks only after your payment is confirmed. Subscriptions renew until you cancel, and you can cancel anytime before renewal.</li>
             <li>Refunds follow our <Link to="/refund" className="font-semibold text-cyan">Refund Policy</Link>.</li>
           </ul>

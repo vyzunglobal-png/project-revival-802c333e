@@ -9,7 +9,7 @@ export type HintData = {
 };
 /** `previews` lists tiers opened by a video only: they show a teaser, and the full hint still needs the paid unlock. */
 export type HintState = { available: boolean; tiers: number[]; previews: number[]; data: HintData };
-/** A reward video can unlock a secret or post hint tier, or the free teaser left on a map pin. */
+/** A reward video can unlock a secret or post hint tier. Map pin hints are free teasers or paid unlocks, never video unlocks. */
 export type RewardKind = HintKind | "pin";
 
 export const REWARD_SECONDS = 15;
